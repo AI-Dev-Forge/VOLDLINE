@@ -42,6 +42,7 @@
       <br />
       <h3>👁️ Advanced Visual ESP</h3>
       <ul>
+        <li><b>Native Body Glow (Spectate Style):</b> Renders CS2's built-in 3D model silhouette glow around enemies with customizable color or health-based coloring.</li>
         <li><b>2D & Corner Boxes:</b> Fully customizable bounding boxes with health-based coloring or solid outlines.</li>
         <li><b>Box Fill:</b> Subtle translucent background shading with configurable alpha transparency.</li>
         <li><b>Dynamic Health Bar:</b> Vertical responsive health indicators with adaptive gradient colors (Green ➔ Red).</li>

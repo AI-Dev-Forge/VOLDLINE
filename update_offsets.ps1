@@ -50,6 +50,9 @@ $m_lifeState = ExtractHex $clientText 'constexpr std::ptrdiff_t m_lifeState = (0
 $m_iTeamNum = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iTeamNum = (0x[0-9A-Fa-f]+);'
 $m_vOldOrigin = ExtractHex $clientText 'constexpr std::ptrdiff_t m_vOldOrigin = (0x[0-9A-Fa-f]+);'
 $m_vecViewOffset = ExtractHex $clientText 'constexpr std::ptrdiff_t m_vecViewOffset = (0x[0-9A-Fa-f]+);'
+$m_Glow = ExtractHex $clientText 'constexpr std::ptrdiff_t m_Glow = (0x[0-9A-Fa-f]+);'
+$m_glowColorOverride = ExtractHex $clientText 'constexpr std::ptrdiff_t m_glowColorOverride = (0x[0-9A-Fa-f]+);'
+$m_bGlowing = ExtractHex $clientText 'constexpr std::ptrdiff_t m_bGlowing = (0x[0-9A-Fa-f]+);'
 
 Write-Host "`nFetched Values:" -ForegroundColor Green
 Write-Host "dwEntityList      = $dwEntityList"
@@ -82,6 +85,9 @@ $content = UpdateOffset $content 'm_lifeState' $m_lifeState
 $content = UpdateOffset $content 'm_iTeamNum' $m_iTeamNum
 $content = UpdateOffset $content 'm_vOldOrigin' $m_vOldOrigin
 $content = UpdateOffset $content 'm_vecViewOffset' $m_vecViewOffset
+$content = UpdateOffset $content 'm_Glow' $m_Glow
+$content = UpdateOffset $content 'm_glowColorOverride' $m_glowColorOverride
+$content = UpdateOffset $content 'm_bGlowing' $m_bGlowing
 
 if (-not $dwEntityList -or -not $dwViewMatrix) {
     Write-Host "`n[-] Offsets could not be extracted. main.cpp was not modified." -ForegroundColor Red

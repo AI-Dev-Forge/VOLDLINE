@@ -172,6 +172,10 @@ namespace ConfigManager
             if (s.count("HeadCircleRadius")) cfg.esp.headCircleRadius = ParseFloat(s["HeadCircleRadius"], cfg.esp.headCircleRadius);
             if (s.count("HeadCircleColor")) ParseColor(s["HeadCircleColor"], cfg.esp.headCircleColor);
             if (s.count("Distance")) cfg.esp.distance = ParseBool(s["Distance"], cfg.esp.distance);
+            if (s.count("Glow")) cfg.esp.glow = ParseBool(s["Glow"], cfg.esp.glow);
+            if (s.count("GlowSpread")) cfg.esp.glowSpread = ParseFloat(s["GlowSpread"], cfg.esp.glowSpread);
+            if (s.count("GlowHealthColor")) cfg.esp.glowHealthColor = ParseBool(s["GlowHealthColor"], cfg.esp.glowHealthColor);
+            if (s.count("GlowColor")) ParseColor(s["GlowColor"], cfg.esp.glowColor);
         }
 
         // [Crosshair]
@@ -254,7 +258,11 @@ namespace ConfigManager
         file << "HeadCircle=" << (cfg.esp.headCircle ? "1" : "0") << "\n";
         file << "HeadCircleRadius=" << cfg.esp.headCircleRadius << "\n";
         file << "HeadCircleColor=" << ColorToString(cfg.esp.headCircleColor) << "\n";
-        file << "Distance=" << (cfg.esp.distance ? "1" : "0") << "\n\n";
+        file << "Distance=" << (cfg.esp.distance ? "1" : "0") << "\n";
+        file << "Glow=" << (cfg.esp.glow ? "1" : "0") << "\n";
+        file << "GlowSpread=" << cfg.esp.glowSpread << "\n";
+        file << "GlowHealthColor=" << (cfg.esp.glowHealthColor ? "1" : "0") << "\n";
+        file << "GlowColor=" << ColorToString(cfg.esp.glowColor) << "\n\n";
 
         // [Crosshair]
         file << "[Crosshair]\n";

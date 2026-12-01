@@ -26,6 +26,11 @@ namespace Offsets {
 	constexpr uintptr_t m_iTeamNum = 0x3E7;
 	constexpr uintptr_t m_vOldOrigin = 0x14A4;
 	constexpr uintptr_t m_vecViewOffset = 0xF60;
+
+	// C_BaseModelEntity / CGlowProperty (Native In-Game Glow)
+	constexpr uintptr_t m_Glow = 0xDE8;
+	constexpr uintptr_t m_glowColorOverride = 0x40;
+	constexpr uintptr_t m_bGlowing = 0x51;
 }
 
 // =====================================================================
@@ -98,6 +103,12 @@ struct ESPConfig {
 
 	// Distance
 	bool  distance = true;
+
+	// Body Glow (Spectate-style aura)
+	bool  glow = false;
+	float glowSpread = 8.0f;
+	bool  glowHealthColor = false;
+	float glowColor[4] = { 1.0f, 0.25f, 0.25f, 0.65f };
 };
 
 struct AimbotConfig {
@@ -752,6 +763,19 @@ void RenderMenu()
 
 				ImGui::Checkbox("Show Distance", &g_Config.esp.distance);
 
+				ImGui::Separator();
+				ImGui::TextDisabled("--- Body Glow (Spectate Style) ---");
+				ImGui::Checkbox("Enable Body Glow", &g_Config.esp.glow);
+				if (g_Config.esp.glow) {
+					ImGui::Indent();
+					ImGui::SliderFloat("Glow Spread", &g_Config.esp.glowSpread, 2.0f, 20.0f, "%.1f px");
+					ImGui::Checkbox("Health-based Color##Glow", &g_Config.esp.glowHealthColor);
+					if (!g_Config.esp.glowHealthColor) {
+						ImGui::ColorEdit4("Glow Color", g_Config.esp.glowColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+					}
+					ImGui::Unindent();
+				}
+
 				ImGui::EndTabItem();
 			}
 
@@ -985,6 +1009,25 @@ void MyDrawings()
 
 		int health = GetPlayerHealth(player);
 		ImU32 hpColor = (health > 50) ? Colors::Green : (health > 25 ? Colors::Yellow : Colors::Red);
+
+		if (g_Config.esp.glow) {
+			ImVec4 col = g_Config.esp.glowHealthColor
+				? ImGui::ColorConvertU32ToFloat4(hpColor)
+				: *(ImVec4*)g_Config.esp.glowColor;
+			if (g_Config.esp.glowHealthColor) {
+				col.w = g_Config.esp.glowColor[3];
+			}
+
+			uint32_t r = static_cast<uint32_t>(std::clamp(col.x, 0.0f, 1.0f) * 255.0f);
+			uint32_t g = static_cast<uint32_t>(std::clamp(col.y, 0.0f, 1.0f) * 255.0f);
+			uint32_t b = static_cast<uint32_t>(std::clamp(col.z, 0.0f, 1.0f) * 255.0f);
+			uint32_t a = static_cast<uint32_t>(std::clamp(col.w, 0.0f, 1.0f) * 255.0f);
+			uint32_t packedColor = (a << 24) | (b << 16) | (g << 8) | r;
+
+			uintptr_t glowBase = player + Offsets::m_Glow;
+			mem.Write<uint32_t>(glowBase + Offsets::m_glowColorOverride, packedColor);
+			mem.Write<uint8_t>(glowBase + Offsets::m_bGlowing, 1);
+		}
 
 		if (g_Config.esp.snaplines) {
 			Vector2 snapOrigin;
