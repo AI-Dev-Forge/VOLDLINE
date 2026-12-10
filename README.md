@@ -40,9 +40,11 @@
         <li><b>Team Safeguard:</b> Automatically targets enemies only, ignoring friendly teammates.</li>
       </ul>
       <br />
-      <h3>👁️ Advanced Visual ESP</h3>
+      <h3>👁️ Advanced Visual ESP & Player Info</h3>
       <ul>
         <li><b>Native Body Glow (Spectate Style):</b> Renders CS2's built-in 3D model silhouette glow around enemies with customizable color or health-based coloring.</li>
+        <li><b>Player Name & Active Weapon ESP:</b> Displays enemy player names above their heads and their currently held weapon or item (guns, knives, grenades, C4) below their feet.</li>
+        <li><b>Dropped Items (Ground) ESP:</b> Identifies and labels dropped weapons, grenades, and C4 bombs on the ground.</li>
         <li><b>2D & Corner Boxes:</b> Fully customizable bounding boxes with health-based coloring or solid outlines.</li>
         <li><b>Box Fill:</b> Subtle translucent background shading with configurable alpha transparency.</li>
         <li><b>Dynamic Health Bar:</b> Vertical responsive health indicators with adaptive gradient colors (Green ➔ Red).</li>

@@ -45,6 +45,7 @@ $dwLocalPlayerPawn = ExtractHex $offsetsText 'constexpr std::ptrdiff_t dwLocalPl
 $dwViewAngles = ExtractHex $offsetsText 'constexpr std::ptrdiff_t dwViewAngles = (0x[0-9A-Fa-f]+);'
 
 $m_hPlayerPawn = ExtractHex $clientText 'constexpr std::ptrdiff_t m_hPlayerPawn = (0x[0-9A-Fa-f]+);'
+$m_iszPlayerName = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iszPlayerName = (0x[0-9A-Fa-f]+);'
 $m_iHealth = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iHealth = (0x[0-9A-Fa-f]+);'
 $m_lifeState = ExtractHex $clientText 'constexpr std::ptrdiff_t m_lifeState = (0x[0-9A-Fa-f]+);'
 $m_iTeamNum = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iTeamNum = (0x[0-9A-Fa-f]+);'
@@ -53,6 +54,12 @@ $m_vecViewOffset = ExtractHex $clientText 'constexpr std::ptrdiff_t m_vecViewOff
 $m_Glow = ExtractHex $clientText 'constexpr std::ptrdiff_t m_Glow = (0x[0-9A-Fa-f]+);'
 $m_glowColorOverride = ExtractHex $clientText 'constexpr std::ptrdiff_t m_glowColorOverride = (0x[0-9A-Fa-f]+);'
 $m_bGlowing = ExtractHex $clientText 'constexpr std::ptrdiff_t m_bGlowing = (0x[0-9A-Fa-f]+);'
+$m_pWeaponServices = ExtractHex $clientText 'constexpr std::ptrdiff_t m_pWeaponServices = (0x[0-9A-Fa-f]+);'
+$m_hActiveWeapon = ExtractHex $clientText 'constexpr std::ptrdiff_t m_hActiveWeapon = (0x[0-9A-Fa-f]+);'
+$m_iItemDefinitionIndex = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iItemDefinitionIndex = (0x[0-9A-Fa-f]+);'
+$m_pGameSceneNode = ExtractHex $clientText 'constexpr std::ptrdiff_t m_pGameSceneNode = (0x[0-9A-Fa-f]+);'
+$m_vecAbsOrigin = ExtractHex $clientText 'constexpr std::ptrdiff_t m_vecAbsOrigin = (0x[0-9A-Fa-f]+);'
+$m_hOwnerEntity = ExtractHex $clientText 'constexpr std::ptrdiff_t m_hOwnerEntity = (0x[0-9A-Fa-f]+);'
 
 Write-Host "`nFetched Values:" -ForegroundColor Green
 Write-Host "dwEntityList      = $dwEntityList"
@@ -80,6 +87,7 @@ $content = UpdateOffset $content 'dwViewMatrix' $dwViewMatrix
 $content = UpdateOffset $content 'dwLocalPlayerPawn' $dwLocalPlayerPawn
 $content = UpdateOffset $content 'dwViewAngles' $dwViewAngles
 $content = UpdateOffset $content 'm_hPlayerPawn' $m_hPlayerPawn
+$content = UpdateOffset $content 'm_iszPlayerName' $m_iszPlayerName
 $content = UpdateOffset $content 'm_iHealth' $m_iHealth
 $content = UpdateOffset $content 'm_lifeState' $m_lifeState
 $content = UpdateOffset $content 'm_iTeamNum' $m_iTeamNum
@@ -88,6 +96,12 @@ $content = UpdateOffset $content 'm_vecViewOffset' $m_vecViewOffset
 $content = UpdateOffset $content 'm_Glow' $m_Glow
 $content = UpdateOffset $content 'm_glowColorOverride' $m_glowColorOverride
 $content = UpdateOffset $content 'm_bGlowing' $m_bGlowing
+$content = UpdateOffset $content 'm_pWeaponServices' $m_pWeaponServices
+$content = UpdateOffset $content 'm_hActiveWeapon' $m_hActiveWeapon
+$content = UpdateOffset $content 'm_iItemDefinitionIndex' $m_iItemDefinitionIndex
+$content = UpdateOffset $content 'm_pGameSceneNode' $m_pGameSceneNode
+$content = UpdateOffset $content 'm_vecAbsOrigin' $m_vecAbsOrigin
+$content = UpdateOffset $content 'm_hOwnerEntity' $m_hOwnerEntity
 
 if (-not $dwEntityList -or -not $dwViewMatrix) {
     Write-Host "`n[-] Offsets could not be extracted. main.cpp was not modified." -ForegroundColor Red

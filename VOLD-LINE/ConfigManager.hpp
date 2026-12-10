@@ -172,6 +172,12 @@ namespace ConfigManager
             if (s.count("HeadCircleRadius")) cfg.esp.headCircleRadius = ParseFloat(s["HeadCircleRadius"], cfg.esp.headCircleRadius);
             if (s.count("HeadCircleColor")) ParseColor(s["HeadCircleColor"], cfg.esp.headCircleColor);
             if (s.count("Distance")) cfg.esp.distance = ParseBool(s["Distance"], cfg.esp.distance);
+            if (s.count("PlayerName")) cfg.esp.playerName = ParseBool(s["PlayerName"], cfg.esp.playerName);
+            if (s.count("PlayerNameColor")) ParseColor(s["PlayerNameColor"], cfg.esp.playerNameColor);
+            if (s.count("WeaponName")) cfg.esp.weaponName = ParseBool(s["WeaponName"], cfg.esp.weaponName);
+            if (s.count("WeaponNameColor")) ParseColor(s["WeaponNameColor"], cfg.esp.weaponNameColor);
+            if (s.count("DroppedItems")) cfg.esp.droppedItems = ParseBool(s["DroppedItems"], cfg.esp.droppedItems);
+            if (s.count("DroppedItemColor")) ParseColor(s["DroppedItemColor"], cfg.esp.droppedItemColor);
             if (s.count("Glow")) cfg.esp.glow = ParseBool(s["Glow"], cfg.esp.glow);
             if (s.count("GlowSpread")) cfg.esp.glowSpread = ParseFloat(s["GlowSpread"], cfg.esp.glowSpread);
             if (s.count("GlowHealthColor")) cfg.esp.glowHealthColor = ParseBool(s["GlowHealthColor"], cfg.esp.glowHealthColor);
@@ -259,6 +265,12 @@ namespace ConfigManager
         file << "HeadCircleRadius=" << cfg.esp.headCircleRadius << "\n";
         file << "HeadCircleColor=" << ColorToString(cfg.esp.headCircleColor) << "\n";
         file << "Distance=" << (cfg.esp.distance ? "1" : "0") << "\n";
+        file << "PlayerName=" << (cfg.esp.playerName ? "1" : "0") << "\n";
+        file << "PlayerNameColor=" << ColorToString(cfg.esp.playerNameColor) << "\n";
+        file << "WeaponName=" << (cfg.esp.weaponName ? "1" : "0") << "\n";
+        file << "WeaponNameColor=" << ColorToString(cfg.esp.weaponNameColor) << "\n";
+        file << "DroppedItems=" << (cfg.esp.droppedItems ? "1" : "0") << "\n";
+        file << "DroppedItemColor=" << ColorToString(cfg.esp.droppedItemColor) << "\n";
         file << "Glow=" << (cfg.esp.glow ? "1" : "0") << "\n";
         file << "GlowSpread=" << cfg.esp.glowSpread << "\n";
         file << "GlowHealthColor=" << (cfg.esp.glowHealthColor ? "1" : "0") << "\n";

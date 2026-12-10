@@ -19,6 +19,7 @@ namespace Offsets {
 
 	// CCSPlayerController
 	constexpr uintptr_t m_hPlayerPawn = 0x92C;
+	constexpr uintptr_t m_iszPlayerName = 0x6FC;
 
 	// C_BaseEntity / C_CSPlayerPawn
 	constexpr uintptr_t m_iHealth = 0x34C;
@@ -31,6 +32,18 @@ namespace Offsets {
 	constexpr uintptr_t m_Glow = 0xDE8;
 	constexpr uintptr_t m_glowColorOverride = 0x40;
 	constexpr uintptr_t m_bGlowing = 0x51;
+
+	// Weapon / Item Detection
+	constexpr uintptr_t m_pWeaponServices = 0x12F0;
+	constexpr uintptr_t m_hActiveWeapon = 0x60;
+	constexpr uintptr_t m_AttributeManager = 0x1290;
+	constexpr uintptr_t m_Item = 0x50;
+	constexpr uintptr_t m_iItemDefinitionIndex = 0x1BA;
+
+	// Dropped Items / World Entities
+	constexpr uintptr_t m_pGameSceneNode = 0x330;
+	constexpr uintptr_t m_vecAbsOrigin = 0xC8;
+	constexpr uintptr_t m_hOwnerEntity = 0x520;
 }
 
 // =====================================================================
@@ -104,6 +117,18 @@ struct ESPConfig {
 	// Distance
 	bool  distance = true;
 
+	// Player Name
+	bool  playerName = true;
+	float playerNameColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+	// Active Weapon / Item
+	bool  weaponName = true;
+	float weaponNameColor[4] = { 1.0f, 0.85f, 0.2f, 1.0f };
+
+	// Dropped Items on Ground
+	bool  droppedItems = true;
+	float droppedItemColor[4] = { 0.4f, 0.9f, 1.0f, 1.0f };
+
 	// Body Glow (Spectate-style aura)
 	bool  glow = false;
 	float glowSpread = 8.0f;
@@ -170,6 +195,93 @@ uintptr_t GetPlayer(uint32_t i) {
 	if (pawn < 0x1000000 || (pawn >> 48) != 0) return 0;
 
 	return pawn;
+}
+
+std::string GetPlayerName(uint32_t i) {
+	uintptr_t entityList = mem.Read<uintptr_t>(module_base + Offsets::dwEntityList);
+	if (!entityList) return "";
+
+	uintptr_t listEntry = mem.Read<uintptr_t>(entityList + (8 * ((i & 0x7FFF) >> 9)) + 16);
+	if (!listEntry) return "";
+
+	uintptr_t controller = mem.Read<uintptr_t>(listEntry + 112 * (i & 0x1FF));
+	if (controller < 0x1000000 || (controller >> 48) != 0) return "";
+
+	struct NameBuffer { char data[128]; };
+	NameBuffer buf = mem.Read<NameBuffer>(controller + Offsets::m_iszPlayerName);
+	buf.data[127] = '\0';
+	return std::string(buf.data);
+}
+
+std::string GetWeaponDisplayName(uint16_t itemDefIndex) {
+	switch (itemDefIndex) {
+	case 1: return "Desert Eagle";
+	case 2: return "Dual Berettas";
+	case 3: return "Five-SeveN";
+	case 4: return "Glock-18";
+	case 7: return "AK-47";
+	case 8: return "AUG";
+	case 9: return "AWP";
+	case 10: return "FAMAS";
+	case 11: return "G3SG1";
+	case 13: return "Galil AR";
+	case 14: return "M249";
+	case 16: return "M4A4";
+	case 17: return "MAC-10";
+	case 19: return "P90";
+	case 23: return "MP5-SD";
+	case 24: return "UMP-45";
+	case 25: return "XM1014";
+	case 26: return "PP-Bizon";
+	case 27: return "MAG-7";
+	case 28: return "Negev";
+	case 29: return "Sawed-Off";
+	case 30: return "Tec-9";
+	case 31: return "Zeus x27";
+	case 32: return "P2000";
+	case 33: return "MP7";
+	case 34: return "MP9";
+	case 35: return "Nova";
+	case 36: return "P250";
+	case 38: return "SCAR-20";
+	case 39: return "SG 553";
+	case 40: return "SSG 08";
+	case 41: case 42: case 59: return "Knife";
+	case 43: return "Flashbang";
+	case 44: return "HE Grenade";
+	case 45: return "Smoke Grenade";
+	case 46: return "Molotov";
+	case 47: return "Decoy Grenade";
+	case 48: return "Incendiary";
+	case 49: return "C4 Bomb";
+	case 60: return "M4A1-S";
+	case 61: return "USP-S";
+	case 63: return "CZ75-Auto";
+	case 64: return "R8 Revolver";
+	default:
+		if (itemDefIndex >= 500 && itemDefIndex <= 526) return "Knife";
+		return "";
+	}
+}
+
+std::string GetActiveWeaponName(uintptr_t player) {
+	uintptr_t weaponServices = mem.Read<uintptr_t>(player + Offsets::m_pWeaponServices);
+	if (!weaponServices) return "";
+
+	uint32_t weaponHandle = mem.Read<uint32_t>(weaponServices + Offsets::m_hActiveWeapon);
+	if (!weaponHandle) return "";
+
+	uintptr_t entityList = mem.Read<uintptr_t>(module_base + Offsets::dwEntityList);
+	if (!entityList) return "";
+
+	uintptr_t listEntry = mem.Read<uintptr_t>(entityList + (8 * ((weaponHandle & 0x7FFF) >> 9)) + 16);
+	if (!listEntry) return "";
+
+	uintptr_t weapon = mem.Read<uintptr_t>(listEntry + 112 * (weaponHandle & 0x1FF));
+	if (weapon < 0x1000000 || (weapon >> 48) != 0) return "";
+
+	uint16_t itemDefIndex = mem.Read<uint16_t>(weapon + Offsets::m_AttributeManager + Offsets::m_Item + Offsets::m_iItemDefinitionIndex);
+	return GetWeaponDisplayName(itemDefIndex);
 }
 
 Vector3 GetLocationOfPlayer(uintptr_t player) {
@@ -733,14 +845,6 @@ void RenderMenu()
 					ImGui::Unindent();
 				}
 
-				ImGui::Checkbox("HP Text", &g_Config.esp.hpText);
-				if (g_Config.esp.hpText) {
-					ImGui::Indent();
-					const char* hpFormats[] = { "\"100 HP\"", "\"100\"", "\"[100%]\"" };
-					ImGui::Combo("Text Format", &g_Config.esp.hpTextFormat, hpFormats, IM_ARRAYSIZE(hpFormats));
-					ImGui::Unindent();
-				}
-
 				ImGui::Checkbox("Head Circle", &g_Config.esp.headCircle);
 				if (g_Config.esp.headCircle) {
 					ImGui::Indent();
@@ -750,7 +854,7 @@ void RenderMenu()
 				}
 
 				ImGui::Separator();
-				ImGui::TextDisabled("--- Tracers & Distance ---");
+				ImGui::TextDisabled("--- Tracers ---");
 				ImGui::Checkbox("Snaplines (Tracers)", &g_Config.esp.snaplines);
 				if (g_Config.esp.snaplines) {
 					ImGui::Indent();
@@ -760,8 +864,6 @@ void RenderMenu()
 					ImGui::ColorEdit4("Line Color", g_Config.esp.snaplineColor, ImGuiColorEditFlags_NoInputs);
 					ImGui::Unindent();
 				}
-
-				ImGui::Checkbox("Show Distance", &g_Config.esp.distance);
 
 				ImGui::Separator();
 				ImGui::TextDisabled("--- Body Glow (Spectate Style) ---");
@@ -773,6 +875,48 @@ void RenderMenu()
 					if (!g_Config.esp.glowHealthColor) {
 						ImGui::ColorEdit4("Glow Color", g_Config.esp.glowColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
 					}
+					ImGui::Unindent();
+				}
+
+				ImGui::EndTabItem();
+			}
+
+			// TAB: PLAYER INFO (NAMES, WEAPONS, HP, DISTANCE & DROPPED ITEMS)
+			if (ImGui::BeginTabItem("Player Info"))
+			{
+				ImGui::Spacing();
+				ImGui::TextDisabled("--- Enemy Identification ---");
+				ImGui::Checkbox("Show Player Name", &g_Config.esp.playerName);
+				if (g_Config.esp.playerName) {
+					ImGui::Indent();
+					ImGui::ColorEdit4("Name Color", g_Config.esp.playerNameColor, ImGuiColorEditFlags_NoInputs);
+					ImGui::Unindent();
+				}
+
+				ImGui::Checkbox("Show Active Weapon / Item", &g_Config.esp.weaponName);
+				if (g_Config.esp.weaponName) {
+					ImGui::Indent();
+					ImGui::ColorEdit4("Weapon / Item Color", g_Config.esp.weaponNameColor, ImGuiColorEditFlags_NoInputs);
+					ImGui::Unindent();
+				}
+
+				ImGui::Separator();
+				ImGui::TextDisabled("--- Stats & Distance ---");
+				ImGui::Checkbox("HP Text", &g_Config.esp.hpText);
+				if (g_Config.esp.hpText) {
+					ImGui::Indent();
+					const char* hpFormats[] = { "\"100 HP\"", "\"100\"", "\"[100%]\"" };
+					ImGui::Combo("Text Format", &g_Config.esp.hpTextFormat, hpFormats, IM_ARRAYSIZE(hpFormats));
+					ImGui::Unindent();
+				}
+				ImGui::Checkbox("Show Distance", &g_Config.esp.distance);
+
+				ImGui::Separator();
+				ImGui::TextDisabled("--- World / Ground Items ---");
+				ImGui::Checkbox("Show Dropped Items (Ground)", &g_Config.esp.droppedItems);
+				if (g_Config.esp.droppedItems) {
+					ImGui::Indent();
+					ImGui::ColorEdit4("Dropped Item Color", g_Config.esp.droppedItemColor, ImGuiColorEditFlags_NoInputs);
 					ImGui::Unindent();
 				}
 
@@ -1107,6 +1251,59 @@ void MyDrawings()
 			std::string distText = std::to_string(distMeters) + "m";
 			Vector2 distPos(screenFeet.x - (distText.length() * 3.5f), screenFeet.y + 4.0f);
 			DrawOutlinedString(distPos, distText.c_str(), Colors::White);
+		}
+
+		if (g_Config.esp.playerName) {
+			std::string playerName = GetPlayerName(i);
+			if (!playerName.empty()) {
+				ImU32 nameCol = ImGui::ColorConvertFloat4ToU32(*(ImVec4*)g_Config.esp.playerNameColor);
+				float textWidth = ImGui::CalcTextSize(playerName.c_str()).x;
+				float nameY = g_Config.esp.hpDot ? (screenHead.y - 26.0f) : (screenHead.y - 16.0f);
+				DrawOutlinedString(Vector2(screenHead.x - textWidth / 2.0f, nameY), playerName.c_str(), nameCol);
+			}
+		}
+
+		if (g_Config.esp.weaponName) {
+			std::string weaponName = GetActiveWeaponName(player);
+			if (!weaponName.empty()) {
+				ImU32 weapCol = ImGui::ColorConvertFloat4ToU32(*(ImVec4*)g_Config.esp.weaponNameColor);
+				float textWidth = ImGui::CalcTextSize(weaponName.c_str()).x;
+				float weapY = g_Config.esp.distance ? (screenFeet.y + 18.0f) : (screenFeet.y + 4.0f);
+				DrawOutlinedString(Vector2(screenFeet.x - textWidth / 2.0f, weapY), weaponName.c_str(), weapCol);
+			}
+		}
+	}
+
+	if (g_Config.esp.droppedItems) {
+		uintptr_t entityList = mem.Read<uintptr_t>(module_base + Offsets::dwEntityList);
+		if (entityList) {
+			ImU32 dropCol = ImGui::ColorConvertFloat4ToU32(*(ImVec4*)g_Config.esp.droppedItemColor);
+			for (uint32_t i = 64; i < 1024; i++) {
+				uintptr_t listEntry = mem.Read<uintptr_t>(entityList + (8 * ((i & 0x7FFF) >> 9)) + 16);
+				if (!listEntry) continue;
+
+				uintptr_t entity = mem.Read<uintptr_t>(listEntry + 112 * (i & 0x1FF));
+				if (entity < 0x1000000 || (entity >> 48) != 0) continue;
+
+				int32_t ownerHandle = mem.Read<int32_t>(entity + Offsets::m_hOwnerEntity);
+				if (ownerHandle != -1) continue;
+
+				uint16_t itemDefIndex = mem.Read<uint16_t>(entity + Offsets::m_AttributeManager + Offsets::m_Item + Offsets::m_iItemDefinitionIndex);
+				std::string itemName = GetWeaponDisplayName(itemDefIndex);
+				if (itemName.empty()) continue;
+
+				uintptr_t sceneNode = mem.Read<uintptr_t>(entity + Offsets::m_pGameSceneNode);
+				if (!sceneNode) continue;
+
+				Vector3 itemPos = mem.Read<Vector3>(sceneNode + Offsets::m_vecAbsOrigin);
+				if (itemPos.x == 0.0f && itemPos.y == 0.0f && itemPos.z == 0.0f) continue;
+
+				Vector2 screenPos{};
+				if (WorldToScreen(itemPos, screenPos)) {
+					float textWidth = ImGui::CalcTextSize(itemName.c_str()).x;
+					DrawOutlinedString(Vector2(screenPos.x - textWidth / 2.0f, screenPos.y), itemName.c_str(), dropCol);
+				}
+			}
 		}
 	}
 }
