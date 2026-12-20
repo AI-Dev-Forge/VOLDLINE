@@ -12,7 +12,7 @@
 //  CS2 Offsets (client.dll)
 // =====================================================================
 namespace Offsets {
-	constexpr uintptr_t dwEntityList = 0x27145B0;
+	constexpr uintptr_t dwEntityList = 0x2714590;
 	constexpr uintptr_t dwViewMatrix = 0x25643D0;
 	constexpr uintptr_t dwLocalPlayerPawn = 0x255EAB8;
 	constexpr uintptr_t dwViewAngles = 0x2574BE8;
@@ -44,6 +44,8 @@ namespace Offsets {
 	constexpr uintptr_t m_pGameSceneNode = 0x330;
 	constexpr uintptr_t m_vecAbsOrigin = 0xC8;
 	constexpr uintptr_t m_hOwnerEntity = 0x520;
+	constexpr uintptr_t m_iClip1 = 0x1928;
+	constexpr uintptr_t m_pReserveAmmo = 0x1930;
 }
 
 // =====================================================================
@@ -127,6 +129,7 @@ struct ESPConfig {
 
 	// Dropped Items on Ground
 	bool  droppedItems = true;
+	bool  droppedItemAmmo = true;
 	float droppedItemColor[4] = { 0.4f, 0.9f, 1.0f, 1.0f };
 
 	// Body Glow (Spectate-style aura)
@@ -307,11 +310,8 @@ bool IsPlayerAlive(uintptr_t player) {
 	return (health > 0 && lifeState == 0);
 }
 
-bool WorldToScreen(const Vector3& pos, Vector2& screen)
+bool WorldToScreen(const Vector3& pos, Vector2& screen, const Matrix4x4& matrix, const Vector2& screenSize)
 {
-	Matrix4x4 matrix = mem.Read<Matrix4x4>(module_base + Offsets::dwViewMatrix);
-	Vector2 screenSize = GetScreenSize();
-
 	float w = matrix.m[3][0] * pos.x + matrix.m[3][1] * pos.y + matrix.m[3][2] * pos.z + matrix.m[3][3];
 	if (w < 0.01f)
 		return false;
@@ -324,6 +324,13 @@ bool WorldToScreen(const Vector3& pos, Vector2& screen)
 	screen.y = (screenSize.y / 2.0f) * (1.0f - y);
 
 	return true;
+}
+
+bool WorldToScreen(const Vector3& pos, Vector2& screen)
+{
+	Matrix4x4 matrix = mem.Read<Matrix4x4>(module_base + Offsets::dwViewMatrix);
+	Vector2 screenSize = GetScreenSize();
+	return WorldToScreen(pos, screen, matrix, screenSize);
 }
 
 // =====================================================================
@@ -916,6 +923,7 @@ void RenderMenu()
 				ImGui::Checkbox("Show Dropped Items (Ground)", &g_Config.esp.droppedItems);
 				if (g_Config.esp.droppedItems) {
 					ImGui::Indent();
+					ImGui::Checkbox("Show Ammo / Magazine", &g_Config.esp.droppedItemAmmo);
 					ImGui::ColorEdit4("Dropped Item Color", g_Config.esp.droppedItemColor, ImGuiColorEditFlags_NoInputs);
 					ImGui::Unindent();
 				}
@@ -1123,6 +1131,8 @@ void MyDrawings()
 		return;
 
 	Vector2 screenSize = GetScreenSize();
+	Matrix4x4 viewMatrix = mem.Read<Matrix4x4>(module_base + Offsets::dwViewMatrix);
+	Vector3 localPos = localPlayer ? mem.Read<Vector3>(localPlayer + Offsets::m_vOldOrigin) : Vector3{};
 
 	for (uint32_t i = 0; i < 64; i++)
 	{
@@ -1143,7 +1153,7 @@ void MyDrawings()
 
 		Vector2 screenFeet{};
 		Vector2 screenHead{};
-		if (!WorldToScreen(feetPos, screenFeet) || !WorldToScreen(headPos, screenHead))
+		if (!WorldToScreen(feetPos, screenFeet, viewMatrix, screenSize) || !WorldToScreen(headPos, screenHead, viewMatrix, screenSize))
 			continue;
 
 		float boxHeight = screenFeet.y - screenHead.y;
@@ -1245,7 +1255,6 @@ void MyDrawings()
 		}
 
 		if (g_Config.esp.distance && localPlayer) {
-			Vector3 localPos = mem.Read<Vector3>(localPlayer + Offsets::m_vOldOrigin);
 			float distUnits = feetPos.Distance(localPos);
 			int distMeters = (int)(distUnits * 0.0254f);
 			std::string distText = std::to_string(distMeters) + "m";
@@ -1275,34 +1284,70 @@ void MyDrawings()
 	}
 
 	if (g_Config.esp.droppedItems) {
-		uintptr_t entityList = mem.Read<uintptr_t>(module_base + Offsets::dwEntityList);
-		if (entityList) {
-			ImU32 dropCol = ImGui::ColorConvertFloat4ToU32(*(ImVec4*)g_Config.esp.droppedItemColor);
-			for (uint32_t i = 64; i < 1024; i++) {
-				uintptr_t listEntry = mem.Read<uintptr_t>(entityList + (8 * ((i & 0x7FFF) >> 9)) + 16);
-				if (!listEntry) continue;
+		struct CachedDroppedItem {
+			Vector3 pos;
+			std::string label;
+		};
+		static std::vector<CachedDroppedItem> cachedDrops;
+		static auto lastDropScan = std::chrono::steady_clock::now() - std::chrono::seconds(1);
 
-				uintptr_t entity = mem.Read<uintptr_t>(listEntry + 112 * (i & 0x1FF));
-				if (entity < 0x1000000 || (entity >> 48) != 0) continue;
+		auto now = std::chrono::steady_clock::now();
+		if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastDropScan).count() >= 250) {
+			lastDropScan = now;
+			cachedDrops.clear();
 
-				int32_t ownerHandle = mem.Read<int32_t>(entity + Offsets::m_hOwnerEntity);
-				if (ownerHandle != -1) continue;
+			uintptr_t entityList = mem.Read<uintptr_t>(module_base + Offsets::dwEntityList);
+			if (entityList) {
+				uint32_t lastChunk = UINT32_MAX;
+				uintptr_t listEntry = 0;
 
-				uint16_t itemDefIndex = mem.Read<uint16_t>(entity + Offsets::m_AttributeManager + Offsets::m_Item + Offsets::m_iItemDefinitionIndex);
-				std::string itemName = GetWeaponDisplayName(itemDefIndex);
-				if (itemName.empty()) continue;
+				for (uint32_t i = 64; i < 1024; i++) {
+					uint32_t chunk = (i & 0x7FFF) >> 9;
+					if (chunk != lastChunk) {
+						lastChunk = chunk;
+						listEntry = mem.Read<uintptr_t>(entityList + (8 * chunk) + 16);
+					}
+					if (!listEntry) continue;
 
-				uintptr_t sceneNode = mem.Read<uintptr_t>(entity + Offsets::m_pGameSceneNode);
-				if (!sceneNode) continue;
+					uintptr_t entity = mem.Read<uintptr_t>(listEntry + 112 * (i & 0x1FF));
+					if (entity < 0x1000000 || (entity >> 48) != 0) continue;
 
-				Vector3 itemPos = mem.Read<Vector3>(sceneNode + Offsets::m_vecAbsOrigin);
-				if (itemPos.x == 0.0f && itemPos.y == 0.0f && itemPos.z == 0.0f) continue;
+					int32_t ownerHandle = mem.Read<int32_t>(entity + Offsets::m_hOwnerEntity);
+					if (ownerHandle != -1) continue;
 
-				Vector2 screenPos{};
-				if (WorldToScreen(itemPos, screenPos)) {
-					float textWidth = ImGui::CalcTextSize(itemName.c_str()).x;
-					DrawOutlinedString(Vector2(screenPos.x - textWidth / 2.0f, screenPos.y), itemName.c_str(), dropCol);
+					uint16_t itemDefIndex = mem.Read<uint16_t>(entity + Offsets::m_AttributeManager + Offsets::m_Item + Offsets::m_iItemDefinitionIndex);
+					std::string itemName = GetWeaponDisplayName(itemDefIndex);
+					if (itemName.empty()) continue;
+
+					uintptr_t sceneNode = mem.Read<uintptr_t>(entity + Offsets::m_pGameSceneNode);
+					if (!sceneNode) continue;
+
+					Vector3 itemPos = mem.Read<Vector3>(sceneNode + Offsets::m_vecAbsOrigin);
+					if (itemPos.x == 0.0f && itemPos.y == 0.0f && itemPos.z == 0.0f) continue;
+
+					std::string displayLabel = itemName;
+					if (g_Config.esp.droppedItemAmmo) {
+						int32_t clip1 = mem.Read<int32_t>(entity + Offsets::m_iClip1);
+						if (clip1 >= 0 && clip1 < 500) {
+							int32_t reserve = mem.Read<int32_t>(entity + Offsets::m_pReserveAmmo);
+							if (reserve > 0 && reserve < 1000)
+								displayLabel += " [" + std::to_string(clip1) + "/" + std::to_string(reserve) + "]";
+							else
+								displayLabel += " [" + std::to_string(clip1) + "]";
+						}
+					}
+
+					cachedDrops.push_back({ itemPos, displayLabel });
 				}
+			}
+		}
+
+		ImU32 dropCol = ImGui::ColorConvertFloat4ToU32(*(ImVec4*)g_Config.esp.droppedItemColor);
+		for (const auto& drop : cachedDrops) {
+			Vector2 screenPos{};
+			if (WorldToScreen(drop.pos, screenPos, viewMatrix, screenSize)) {
+				float textWidth = ImGui::CalcTextSize(drop.label.c_str()).x;
+				DrawOutlinedString(Vector2(screenPos.x - textWidth / 2.0f, screenPos.y), drop.label.c_str(), dropCol);
 			}
 		}
 	}

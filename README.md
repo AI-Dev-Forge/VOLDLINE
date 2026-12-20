@@ -44,7 +44,8 @@
       <ul>
         <li><b>Native Body Glow (Spectate Style):</b> Renders CS2's built-in 3D model silhouette glow around enemies with customizable color or health-based coloring.</li>
         <li><b>Player Name & Active Weapon ESP:</b> Displays enemy player names above their heads and their currently held weapon or item (guns, knives, grenades, C4) below their feet.</li>
-        <li><b>Dropped Items (Ground) ESP:</b> Identifies and labels dropped weapons, grenades, and C4 bombs on the ground.</li>
+        <li><b>Dropped Items (Ground) & Ammo ESP:</b> Identifies and labels dropped weapons, grenades, and C4 bombs on the ground, including live magazine and reserve ammo counts (e.g., <code>AK-47 [24/90]</code>).</li>
+        <li><b>High-FPS Performance Optimization:</b> Optimized single-pass view-matrix projection and cached ground-entity scanning for ultra-smooth, lag-free rendering even with all ESP options enabled.</li>
         <li><b>2D & Corner Boxes:</b> Fully customizable bounding boxes with health-based coloring or solid outlines.</li>
         <li><b>Box Fill:</b> Subtle translucent background shading with configurable alpha transparency.</li>
         <li><b>Dynamic Health Bar:</b> Vertical responsive health indicators with adaptive gradient colors (Green ➔ Red).</li>

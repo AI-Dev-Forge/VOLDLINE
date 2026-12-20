@@ -177,6 +177,7 @@ namespace ConfigManager
             if (s.count("WeaponName")) cfg.esp.weaponName = ParseBool(s["WeaponName"], cfg.esp.weaponName);
             if (s.count("WeaponNameColor")) ParseColor(s["WeaponNameColor"], cfg.esp.weaponNameColor);
             if (s.count("DroppedItems")) cfg.esp.droppedItems = ParseBool(s["DroppedItems"], cfg.esp.droppedItems);
+            if (s.count("DroppedItemAmmo")) cfg.esp.droppedItemAmmo = ParseBool(s["DroppedItemAmmo"], cfg.esp.droppedItemAmmo);
             if (s.count("DroppedItemColor")) ParseColor(s["DroppedItemColor"], cfg.esp.droppedItemColor);
             if (s.count("Glow")) cfg.esp.glow = ParseBool(s["Glow"], cfg.esp.glow);
             if (s.count("GlowSpread")) cfg.esp.glowSpread = ParseFloat(s["GlowSpread"], cfg.esp.glowSpread);
@@ -270,6 +271,7 @@ namespace ConfigManager
         file << "WeaponName=" << (cfg.esp.weaponName ? "1" : "0") << "\n";
         file << "WeaponNameColor=" << ColorToString(cfg.esp.weaponNameColor) << "\n";
         file << "DroppedItems=" << (cfg.esp.droppedItems ? "1" : "0") << "\n";
+        file << "DroppedItemAmmo=" << (cfg.esp.droppedItemAmmo ? "1" : "0") << "\n";
         file << "DroppedItemColor=" << ColorToString(cfg.esp.droppedItemColor) << "\n";
         file << "Glow=" << (cfg.esp.glow ? "1" : "0") << "\n";
         file << "GlowSpread=" << cfg.esp.glowSpread << "\n";

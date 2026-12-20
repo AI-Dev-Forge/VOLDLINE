@@ -14,21 +14,65 @@ Write-Host "====================================================" -ForegroundCol
 $wc = New-Object System.Net.WebClient
 $wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
 
-Write-Host "[*] Downloading offsets.hpp..." -ForegroundColor Yellow
-try {
-    $offsetsText = $wc.DownloadString('https://raw.githubusercontent.com/sezzyaep/CS2-OFFSETS/refs/heads/main/offsets.hpp')
-}
-catch {
-    Write-Host "[-] Failed to download offsets.hpp: $($_.Exception.Message)" -ForegroundColor Red
-    return
+$sources = @(
+    @{
+        Name = "sezzyaep/CS2-OFFSETS"
+        Api = "https://api.github.com/repos/sezzyaep/CS2-OFFSETS/commits?per_page=1"
+        Offsets = "https://raw.githubusercontent.com/sezzyaep/CS2-OFFSETS/refs/heads/main/offsets.hpp"
+        Client = "https://raw.githubusercontent.com/sezzyaep/CS2-OFFSETS/refs/heads/main/client_dll.hpp"
+    },
+    @{
+        Name = "a2x/cs2-dumper"
+        Api = "https://api.github.com/repos/a2x/cs2-dumper/commits?per_page=1"
+        Offsets = "https://raw.githubusercontent.com/a2x/cs2-dumper/main/output/offsets.hpp"
+        Client = "https://raw.githubusercontent.com/a2x/cs2-dumper/main/output/client_dll.hpp"
+    },
+    @{
+        Name = "Menalix/CS2-OFFSETS"
+        Api = "https://api.github.com/repos/Menalix/CS2-OFFSETS/commits?per_page=1"
+        Offsets = "https://raw.githubusercontent.com/Menalix/CS2-OFFSETS/main/offsets.hpp"
+        Client = "https://raw.githubusercontent.com/Menalix/CS2-OFFSETS/main/client_dll.hpp"
+    }
+)
+
+$candidates = @()
+Write-Host "[*] Checking available offset sources for latest update..." -ForegroundColor Yellow
+foreach ($src in $sources) {
+    $date = [DateTime]::MinValue
+    try {
+        $commitJson = $wc.DownloadString($src.Api) | ConvertFrom-Json
+        if ($commitJson -and $commitJson[0].commit.committer.date) {
+            $date = [DateTime]::Parse($commitJson[0].commit.committer.date).ToUniversalTime()
+        }
+    } catch { }
+    $candidates += [PSCustomObject]@{ Source = $src; Date = $date }
 }
 
-Write-Host "[*] Downloading client_dll.hpp..." -ForegroundColor Yellow
-try {
-    $clientText = $wc.DownloadString('https://raw.githubusercontent.com/sezzyaep/CS2-OFFSETS/refs/heads/main/client_dll.hpp')
+$orderedSources = $candidates | Sort-Object -Property Date -Descending
+$offsetsText = $null
+$clientText = $null
+
+foreach ($cand in $orderedSources) {
+    $src = $cand.Source
+    $dateStr = if ($cand.Date -gt [DateTime]::MinValue) { $cand.Date.ToString("yyyy-MM-dd HH:mm:ss UTC") } else { "Unknown date" }
+    Write-Host "[*] Trying $($src.Name) ($dateStr)..." -ForegroundColor Yellow
+    try {
+        $oText = $wc.DownloadString($src.Offsets)
+        $cText = $wc.DownloadString($src.Client)
+        if ($oText -and $cText) {
+            $offsetsText = $oText
+            $clientText = $cText
+            Write-Host "[+] Selected source: $($src.Name)" -ForegroundColor Green
+            break
+        }
+    }
+    catch {
+        Write-Host "[-] $($src.Name) unavailable: $($_.Exception.Message)" -ForegroundColor DarkGray
+    }
 }
-catch {
-    Write-Host "[-] Failed to download client_dll.hpp: $($_.Exception.Message)" -ForegroundColor Red
+
+if (-not $offsetsText -or -not $clientText) {
+    Write-Host "[-] Failed to download offsets from all sources." -ForegroundColor Red
     return
 }
 
@@ -43,6 +87,22 @@ $dwEntityList = ExtractHex $offsetsText 'constexpr std::ptrdiff_t dwEntityList =
 $dwViewMatrix = ExtractHex $offsetsText 'constexpr std::ptrdiff_t dwViewMatrix = (0x[0-9A-Fa-f]+);'
 $dwLocalPlayerPawn = ExtractHex $offsetsText 'constexpr std::ptrdiff_t dwLocalPlayerPawn = (0x[0-9A-Fa-f]+);'
 $dwViewAngles = ExtractHex $offsetsText 'constexpr std::ptrdiff_t dwViewAngles = (0x[0-9A-Fa-f]+);'
+
+Write-Host "[*] Checking hexui.com/offsets/api/ for latest core offsets..." -ForegroundColor Yellow
+try {
+    $hexJson = $wc.DownloadString('https://hexui.com/offsets/api/?file=offsets') | ConvertFrom-Json
+    $cDll = $hexJson.'client.dll'
+    if ($cDll) {
+        if ($cDll.dwEntityList)      { $dwEntityList      = "0x" + ([int64]$cDll.dwEntityList).ToString("X") }
+        if ($cDll.dwViewMatrix)      { $dwViewMatrix      = "0x" + ([int64]$cDll.dwViewMatrix).ToString("X") }
+        if ($cDll.dwLocalPlayerPawn) { $dwLocalPlayerPawn = "0x" + ([int64]$cDll.dwLocalPlayerPawn).ToString("X") }
+        if ($cDll.dwViewAngles)      { $dwViewAngles      = "0x" + ([int64]$cDll.dwViewAngles).ToString("X") }
+        Write-Host "[+] Core offsets synced from hexui.com/offsets/api/" -ForegroundColor Green
+    }
+}
+catch {
+    Write-Host "[-] hexui.com/offsets/api/ unavailable, using GitHub offsets." -ForegroundColor DarkGray
+}
 
 $m_hPlayerPawn = ExtractHex $clientText 'constexpr std::ptrdiff_t m_hPlayerPawn = (0x[0-9A-Fa-f]+);'
 $m_iszPlayerName = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iszPlayerName = (0x[0-9A-Fa-f]+);'
@@ -60,6 +120,8 @@ $m_iItemDefinitionIndex = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iIt
 $m_pGameSceneNode = ExtractHex $clientText 'constexpr std::ptrdiff_t m_pGameSceneNode = (0x[0-9A-Fa-f]+);'
 $m_vecAbsOrigin = ExtractHex $clientText 'constexpr std::ptrdiff_t m_vecAbsOrigin = (0x[0-9A-Fa-f]+);'
 $m_hOwnerEntity = ExtractHex $clientText 'constexpr std::ptrdiff_t m_hOwnerEntity = (0x[0-9A-Fa-f]+);'
+$m_iClip1 = ExtractHex $clientText 'constexpr std::ptrdiff_t m_iClip1 = (0x[0-9A-Fa-f]+);'
+$m_pReserveAmmo = ExtractHex $clientText 'constexpr std::ptrdiff_t m_pReserveAmmo = (0x[0-9A-Fa-f]+);'
 
 Write-Host "`nFetched Values:" -ForegroundColor Green
 Write-Host "dwEntityList      = $dwEntityList"
@@ -102,6 +164,8 @@ $content = UpdateOffset $content 'm_iItemDefinitionIndex' $m_iItemDefinitionInde
 $content = UpdateOffset $content 'm_pGameSceneNode' $m_pGameSceneNode
 $content = UpdateOffset $content 'm_vecAbsOrigin' $m_vecAbsOrigin
 $content = UpdateOffset $content 'm_hOwnerEntity' $m_hOwnerEntity
+$content = UpdateOffset $content 'm_iClip1' $m_iClip1
+$content = UpdateOffset $content 'm_pReserveAmmo' $m_pReserveAmmo
 
 if (-not $dwEntityList -or -not $dwViewMatrix) {
     Write-Host "`n[-] Offsets could not be extracted. main.cpp was not modified." -ForegroundColor Red
